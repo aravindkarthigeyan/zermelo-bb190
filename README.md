@@ -71,7 +71,7 @@ can share one if the machine can step back and reread earlier bits to tell them 
 was fixed. Here simulated annealing changes the tree while an exact simulation of the sharing scores every step
 (`src/bin/tree.rs`, `src/fast.rs`, `src/exact.rs`). The search started from Z191's own tree and gave 190.
 
-For 189 the tree is the same as Z190's and only the wiring changed. Two things made the difference: a transition that could go straight
+For 189 the tree is the same as Z190's and only the wiring changed. Two changes to the search came just before it, and I did not test them separately: a transition that could go straight
 to its target may instead take a detour, which frees other states to be shared, and the search no longer reserves a decoder state
 for a comparator role that this machine does not use.
 
