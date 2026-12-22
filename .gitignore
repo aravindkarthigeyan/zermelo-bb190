@@ -1,0 +1,10 @@
+/target/
+/out/*
+!/out/.gitkeep
+/input/*
+!/input/tails.txt
+/result/cand190.*
+/result/Z190.word
+/ISSUE_DRAFT.md
+__pycache__/
+*.exe

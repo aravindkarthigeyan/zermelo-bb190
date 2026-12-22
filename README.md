@@ -1,0 +1,75 @@
+# A 190-state machine for Zermelo set theory
+
+Glazer's published record (21 December 2026) is a 191-state machine, Z191, that searches for a contradiction in
+Zermelo set theory. This folder contains a 190-state machine that halts if and only if Z191 halts.
+
+| File | What it is |
+| --- | --- |
+| `result/Z190.tm` | the machine: state, symbol read, symbol written, direction, next state; start 0, halt 190 |
+| `result/Z190.layout` | the decoder tree and wiring it was built from |
+
+The 15 program rows are byte for byte those of Z191, so they are downloaded rather than repeated here.
+
+## What is shown
+
+**Claim.** Started on the blank tape, `Z190.tm` halts iff `Z191.tm` halts.
+
+Both machines are a small register program plus a decoder that reads the program from a 40-bit address on the tape.
+Only the decoder differs. `verify.py` checks three finite facts:
+
+1. all register operations use identical transitions in both machines, and behave as specified on sample files;
+2. both machines reach the same tape, head position and state after 432,506 steps;
+3. from there, running both in lockstep over every reachable window and either answer to each register request,
+   they always make the same next request, and halt together.
+
+By induction on requests the two register files stay equal forever, so one halts iff the other does.
+
+**Consequence, relying on Glazer's paper.** Glazer's paper proves that Z191 halts iff its 15 rules derive an alarm, and ties
+that to the consistency of Zermelo set theory (Z). The rules are unchanged, so those arguments should carry over: assuming Z is
+consistent, Z proves no upper bound on BB(n) for any n >= 190.
+
+## What is not shown
+
+- Glazer's argument that the rules capture Z is used, not rechecked.
+- The paper's explicit running-time estimates were not redone for the new table. They are needed to state the result
+  inside elementary arithmetic. The start-up time is the same and the longest phase is no longer than Z191's (167 against 167),
+  so no obstacle is expected.
+- The unbounded behaviour of the register operations is tested on finite samples here. The general statement is the file lemma in
+  Glazer's controller paper, about the same transitions, which are unchanged.
+- There is no proof-assistant proof, and nobody else has checked this.
+- 190 is not claimed to be minimal. Two further eight-minute searches from it (14 threads each) did not find 189.
+
+## Reproduce
+
+Python 3 only, from this folder. The first command downloads Glazer's published tables:
+
+    python -I fetch.py
+    python -I verify.py input/Z191.tm result/Z190.tm 342
+
+`mutate.py` changes one transition at a time as a negative control: 40 of 40 altered machines were rejected.
+`verify_program.py` checks a table directly against the register program instead of against Z191:
+
+    python -I verify_program.py result/Z190.tm input/Z191.word 342
+    python -I mutate.py input/Z191.tm result/Z190.tm 342 40
+
+To run the search (Rust): `cargo run --release --bin tree -- input/Z191.word SECONDS THREADS SEED 0 input/Z191.layout`.
+
+## How it was found
+
+The decoder is a binary tree whose leaves spell the 326 program letters. Equal subtrees share a state, and two different subtrees
+can share one if the machine can step back and reread earlier bits to tell them apart. Z191's tree was compressed once its shape
+was fixed. Here simulated annealing changes the tree while an exact simulation of the sharing scores every step
+(`src/bin/tree.rs`, `src/fast.rs`, `src/exact.rs`). The search started from Z191's own tree.
+
+One trap: the controller finds the end of the address by scanning for a marker, so some trees create a false marker. An early
+"190" had this fault and was rejected by `verify.py`. The search now enforces the rule.
+
+`src/main.rs` is a separate search for removing one state from a finished table by rewiring at most two other transitions. It
+rediscovers Glazer's 145 to 144 step for PRA, and finds nothing for Z191 or the other current record tables tried.
+
+## Credits
+
+The controller is R. Gutin's Fusion design. The rules, Z191 and the bit-rereading decoder are Elliot Glazer's
+(https://github.com/elliotglazer/busy-beaver). Their tables are not redistributed here.
+The search and checking code was written by Claude (Anthropic's AI model), working with the owner of this repository,
+which also ran the checks.
