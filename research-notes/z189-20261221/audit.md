@@ -41,7 +41,7 @@ A separate program, [verify.py in the repository root](../../verify.py), runs Z1
 - The file lemma, the command identities and the time bound are cited from the controller and joint-routing papers. Their hypotheses about this table are what the script checks.
 - The implications between the alarm and consistency are cited, not rechecked.
 - The simulation lemma is a short paper argument.
-- No person other than the author has checked this release.
+- No person has reviewed this release.
 
 ## Review
 

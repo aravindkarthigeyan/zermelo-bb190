@@ -17,7 +17,7 @@ $$
 \neg\mathrm{Pr}_{R_\omega}(\ulcorner\mathrm{BB}(\dot n)\le\dot b\urcorner).
 $$
 
-**This is a new combination of rules.** Nine rows are the rules of [PRA145](https://github.com/elliotglazer/busy-beaver/blob/9313cddcc1fdcfbd1b555affd08feba8db9b62e1/research-notes/pra145-20261221/PRA145.pdf) and [PRA144](https://github.com/elliotglazer/busy-beaver/blob/9313cddcc1fdcfbd1b555affd08feba8db9b62e1/research-notes/pra144-20261221/PRA144.pdf). The tenth is the table rule of the 158-state machine with two variables renamed. The paper checks that the two published arguments fit together. It relies on those papers for the arithmetic and has had no review by a person other than its author.
+**This is a new combination of rules.** Nine rows are the rules of [PRA145](https://github.com/elliotglazer/busy-beaver/blob/9313cddcc1fdcfbd1b555affd08feba8db9b62e1/research-notes/pra145-20261221/PRA145.pdf) and [PRA144](https://github.com/elliotglazer/busy-beaver/blob/9313cddcc1fdcfbd1b555affd08feba8db9b62e1/research-notes/pra144-20261221/PRA144.pdf). The tenth is the table rule of the 158-state machine with two variables renamed. The paper checks that the two published arguments fit together. It relies on those papers for the arithmetic and no person has reviewed it yet.
 
 The controller is [R. Gutin's Fusion design](https://github.com/wlad-svennik/notes/tree/149f332fb84dfb1ba59ae2cac7aed308d2e6c690/fusion). The rules are from Elliot Glazer's repository. The search, the scripts and the paper were written with Claude (Anthropic).
 

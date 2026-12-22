@@ -47,7 +47,7 @@ for Z. The point of a machine for Z itself is that it assumes only the consisten
 
 - Glazer's argument that the rules capture Z is used, not rechecked.
 - The running-time estimate and the argument for unbounded registers are in the [paper](research-notes/z189-20261221/Z189.pdf), not in these scripts.
-- There is no proof-assistant proof, and no person other than the author has checked this.
+- There is no proof-assistant proof, and no person has reviewed the argument.
 - 189 is not claimed to be minimal. A nine-minute search from it on 27 threads did not find 188.
 
 ## Reproduce
