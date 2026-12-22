@@ -28,6 +28,10 @@ By induction on requests the two register files stay equal forever, so one halts
 that to the consistency of Zermelo set theory (Z). The rules are unchanged, so those arguments should carry over: assuming Z is
 consistent, Z proves no upper bound on BB(n) for any n >= 190.
 
+**How this compares.** 190 is not the smallest size at which Zermelo set theory is known to fail to bound BB(n). Stronger theories have
+smaller machines, and whatever Z proves they prove too: assuming ZF is consistent, R. Gutin's 145-state ZF machine already gives 145
+for Z. The point of a machine for Z itself is that it assumes only the consistency of Z.
+
 ## What is not shown
 
 - Glazer's argument that the rules capture Z is used, not rechecked.
