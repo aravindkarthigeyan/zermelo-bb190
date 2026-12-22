@@ -1,0 +1,365 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage{amsmath,amssymb}
+\usepackage[a4paper,margin=28mm,headheight=14pt]{geometry}
+\usepackage[hidelinks,pdfdisplaydoctitle]{hyperref}
+\setlength\emergencystretch{1.7em}
+\raggedbottom
+\newcommand{\EA}{\mathsf{EFA}}
+\newcommand{\Con}{\operatorname{Con}}
+\newcommand{\Prv}{\operatorname{Pr}}
+\newcommand{\BB}{\operatorname{BB}}
+\newcommand{\Halt}{\operatorname{Halt}}
+\newcommand{\Alarm}{\operatorname{Alarm}}
+\newcommand{\Div}{\operatorname{Div}}
+\newcommand{\UB}{\operatorname{UB}}
+\newcommand{\gbase}{https://github.com/elliotglazer/busy-beaver/blob/9313cddcc1fdcfbd1b555affd08feba8db9b62e1/research-notes}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\rr}{R_\omega}
+\newcommand{\PRA}{\mathsf{PRA}}
+\newcommand{\pp}{\widehat P}
+\title[Finite iterated reflection in 157 states]{Finitely iterated $\Sigma_1$ reflection\\ in 157 states}
+\date{21 December 2026}
+\begin{document}
+\begin{abstract}
+A 158-state machine is known whose divergence is equivalent to the
+consistency of the union of the finite iterations of uniform $\Sigma_1$
+reflection over $I\Sigma_1$. We change two of its ten rules to the forms
+used in a later machine for primitive recursive arithmetic, one of them
+shorter, and obtain a machine with 157 states for the same theory.
+We check that the two published arguments fit together after this change.
+\end{abstract}
+\maketitle
+
+\section{Statement and rules}
+
+Let $\EA=I\Delta_0+\exp$. Let $R_0=I\Sigma_1$, let $R_{m+1}$ add to $R_m$
+uniform $\Sigma_1$ reflection for $R_m$, and let
+$\rr=\bigcup_{m<\omega}R_m$, with the indexed axioms and proof predicate of
+\cite[\S8]{closure}. Machines, $\Halt$, $\Div$ and $\UB$ are as
+in \cite{jump}: two symbols, blank two-way tape, start state $0$, a separate
+halt state, and the last move is counted.
+
+\begin{theorem}\label{main}
+Let $M$ be the table \texttt{R157.tm}, with $157$ working states. Then
+\begin{align*}
+ \EA&\vdash\Div(M)\longleftrightarrow\Con(\rr),\\
+ \EA+\Con(\rr)&\vdash\forall n\ge157\ \forall b\
+  \neg\Prv_{\rr}(\ulcorner\UB(\dot n,\dot b)\urcorner).
+\end{align*}
+\end{theorem}
+The result depends on the cited papers for the arithmetic of the
+rules and for the controller. As in \cite{jump}, excluding a proof
+that $M$ halts would need more than consistency. Also $I\Sigma_2$ proves
+$\Div(M)$: the proof of \cite[Lemma~13]{closure} gives $\Con(V)$ there, for the
+theory $V$ of Section~\ref{sec:alarm}, and Lemmas~\ref{controller}
+and~\ref{printer} apply.
+
+For natural numbers put
+\[
+ I(x,y)=(x+y)(x+y+1)+2x,\qquad E(x,y)=I(x,y)+1 .
+\]
+A derivation starts with $0$, writes instances of the rows below, and
+passes from $x$ and $E(x,y)$ to $y$. An alarm, written $\Alarm$, is a
+derivation of $2=I(0,1)$. In formula position $x\doteq y$ is $I(x,y)$ and
+$x\to y$ is $E(x,y)$. For points and labels write
+\[
+\begin{aligned}
+ f[x]&=I(x,f),& P(x,y)&=E(x,y),& Sx&=1[x],\\
+ C(c,a)&=I(a,c),& H_c&=E(0,c),& Z(a,c)&=E(a,c),\\
+ T_c&=I(c,0),& J_c&=E(c,0),& h_c&=T_c[0],\\
+ L(x)&=c[x],& N(x)&=T_c[P(b,x)],& B_c(i,j)&=J_c[P(j,i)],\\
+ D(x,y,z)&=0[P(y,P(x,z))].
+\end{aligned}
+\]
+Write $h=h_c$. Require $c>0$ in every row and $a>0$ in row 10 only.
+\begin{equation*}
+\begin{array}{r@{\quad}l@{\qquad}r}
+1&L(h)\doteq D(L(0),L(Sh),L(b))&30\\
+2&c\doteq b\to a[c]\doteq a[b]&12\\
+3&T_c[P(b,0)]\doteq b&10\\
+4&c\doteq a\to P(b,a)\doteq H_c[b]&16\\
+5&C(c,a)[b]\doteq L(a[b])&11\\
+6&N(Sa)\doteq L(N(a))&22\\
+7&b\doteq D(a,a,b)&11\\
+8&c\doteq b\to(c\doteq a\to b\doteq a)&13\\
+9&B_c(Sa,Sb)\doteq c[P(b,B_c(a,B_c(Sa,b)))]&41\\
+10&P(a[b],c[b])\doteq Z(a,c)[b]&15
+\end{array}
+\end{equation*}
+The last column gives the number of letters in \texttt{R157.word}, $181$ in all.
+
+Rows 1--8 and 10 are the nine rules of \cite{pra}, in the physical order
+used there. Row 9 is row 5 of \cite{jump} with the variables $a$ and $b$
+exchanged. Neither variable has a guard in this row, so the set of
+instances is the same. Compared with \cite{jump} there are three
+changes besides the order.
+\begin{enumerate}
+\item The witness is $h_c=T_c[0]$ instead of $J_c[0]$.
+\item The first two inputs of $D$ are paired in the opposite order.
+\item The iteration base is $T_c[P(b,0)]\doteq b$ with $c>0$, instead of
+$T_a[P(b,0)]\doteq b$ with $a$ arbitrary.
+\end{enumerate}
+Only the words of rows 1 and 3 differ from those in \cite{jump}, up to the
+renaming in row 9. Row 1 loses two letters. Row 7 has two equal tested inputs, so
+its word is unchanged. In \cite{pra} there is no table rule, and \cite{jump} has
+the older rows 1 and 3. So neither paper covers the ten rules above.
+Sections \ref{sec:alarm} and \ref{sec:reverse} supply the connection.
+
+\section{The machine}
+
+\begin{lemma}\label{controller}
+$\EA\vdash\Halt(M)\leftrightarrow\Alarm$.
+\end{lemma}
+\begin{proof}
+The machine uses R.~Gutin's Fusion controller \cite{fusion}. We give the
+finite inputs to the argument of \cite[\S\S2--8]{controller}, in the form
+of \cite[\S\S3--5]{joint} for a variable number $d$ of rows. Here $d=10$.
+
+\emph{Table.} There are $93$ retained states, $63$ decoder states and one
+comparator. The only edge to halt is $(44,0)\mapsto(0,L,157)$. The
+decoder reads a tree whose leaves spell the ten words. A state can serve
+one subtree after a $0$ and another after a $1$, if necessary by moving
+right to reread the previous bit. For example, on $0$ state $86$ moves
+right to $136$. The route $86,136,78$ exits to $62$ if the previous bit
+is $1$, and $86,136,80$ exits to $74$ if it is $0$. The signed
+layout has $17$ such reversed wires.
+
+\emph{Finite checks.} The script \texttt{verify.py} prints the words from
+the ten equations, rebuilds the table from the layout, and checks the
+scans and thirteen local rewrites of \cite[\S2]{controller}. After
+$432506$ moves from blank tape the state is $127$ and the head is at $-10$.
+The tape is that of \cite[\S3]{joint}: address $342$, padding $444$,
+$(O,T,R,B,C,L,S)=(0,0,9,0,31,0,49)$, no $W$, and $581$ ones. The register
+program with these ten words has $2519$ sites. Following both
+outcomes at each site gives $2276$ distinct issued windows and
+$3701$ phases. There are $34$, $2$ and $3$ extra tests of $L$, $C$ and $O$, all
+on registers that are zero on their edge, at most two in a phase. No
+phase uses more than $351$ window moves, and halt occurs exactly at the
+stop site. By the file lemma and induction on requests, the table
+simulates the register program for all register contents.
+
+\emph{Forms of the rows.} Each row is a right-associated implication
+between even atoms, with $0,1,0,1,0,0,0,2,0,0$ antecedents. The last word
+contains $\mathtt C$. These are the two properties of the words used by the
+command argument.
+
+\emph{Launch.} The header is $H(31)=993$. Ten blocks at $(a,0,41-a)$,
+for $a=9,\dots,0$, give $100$ values. The first $98$ are at least $342$. The
+value $F_{99}$ goes to the cache, $F_{100}=35253431248154$ is discarded by the
+forced failure of the comparison, and no value exceeds $903$ bits.
+The first test of $W$ installs it and takes one unit from
+the packed list. This raises the $99$ list entries (the first $98$ values and the header) by one and leaves
+$48=P'(6,P'(2,0))$, where $P'(x,y)=(x+y)(x+y+1)/2+y$. The machine then observes
+zero, the shifted entries and six, none of which is two. Reset hides the
+final two. The first regular epoch starts with cursor $2$, bottom $3$ and
+an empty list. The comparison in the first command erases $F_{99}$ before any observation.
+
+\emph{Commands and time.} The three kinds of command, the annotation of
+every live value by a derivation, and the compilation of a derivation into
+a cursor are those of \cite[\S\S4--5]{joint} with $d=10$. In particular the
+only output that could violate the guard of row 10 is the last of a
+command, and that one is discarded. An epoch from cursor $x$ adds at
+most $20x$ list items and uses at most $21x+1$ commands and
+\[
+ 7(21x+1)+2x(181+2)=513x+7
+\]
+stages. The launch uses fewer than $8192$ stages. Since $x\le 2n$ in epoch
+$n$, the bound $J=2^{16}(N+1)^2$ of \cite[\S5]{joint} on stages through
+epoch $N$ holds, and with $Z_*=2^{2^{10+80J}}$ the time through the first
+alarm or epoch $N$ is at most
+\[
+ 432506+(Z_*^2+1)(351+192Z_*^2)\le Z_*^6 .
+\]
+In the compiler, clearing, promotion, a row with $m=10(a+c)$ outputs, the
+overhead of a detachment and the final observation cost $21$, $11$, $m+33$,
+$23$ and $12$ commands. So the length bound $L_*=128(p+2)2^{p+1}$ for
+a derivation with code $p$, and the constants built from it, are also
+sufficient. All the inductions are bounded by terms of fixed
+exponential height.
+\end{proof}
+
+\section{An alarm refutes the theory}\label{sec:alarm}
+
+Let $V$ be the theory of \cite[\S1]{closure}: $\PRA$ with an additional
+constructor which from a function $h$ forms the table
+\begin{equation}\label{W}
+\begin{aligned}
+ W(0,j)&=W(i,0)=0,\\
+ W(i+1,j+1)&=h(i,j,t,W(i,t)),\qquad t=W(i+1,j),
+\end{aligned}
+\end{equation}
+with parameters suppressed.
+
+\begin{lemma}\label{printer}
+$\EA\vdash\Alarm\to\neg\Con(V)$.
+\end{lemma}
+\begin{proof}
+We use the readings of \cite[\S3]{pra} and \cite[\S2]{closure}. A point $0$
+is zero, $E(x,y)$ is the pair $\pp$ of the values of $x$ and $y$, with $\pp=E$ on
+numbers, and $I(x,f)>0$ is the value of the map of $f$ at the value of
+$x$. As formulas, $I$ is equality and $E$ is implication. The maps are as
+follows, with value zero wherever nothing is said.
+\begin{itemize}
+\item Label $0$ is the map $g$ with $g(\pp(x,0))=x$ and, for the pair
+$\pp(x,\pp(y,z))$, value $z$ if $x=y$ and $y$ if $x\ne y$. Thus $D(x,y,z)$ is
+$z$ if $x=y$ and $x$ otherwise.
+\item Label $1=E(0,0)$ is successor.
+\item $C(c,a)=I(a,c)$ with $c>0$ is composition, $a$ first. $H_c=E(0,c)$ with $c>0$
+sends $x$ to $\pp(x,c)$, with $c$ read as a point. $Z(a,c)=E(a,c)$ with
+$a,c>0$ pairs the two values.
+\item $T_c=I(c,0)$ with $c>0$ sends $\pp(b,n)$ to the $n$th iterate of $L$ from $b$,
+and sends $0$ to a parameter $w_c$.
+\item $J_c=E(c,0)$ with $c>0$ sends $\pp(j,i)$ to the entry $W_c(i,j)$ of the
+table \eqref{W} with step $h(i,j,t,v)=L(\pp(j,v))$. It sends $0$ to $0$.
+\end{itemize}
+No positive label is described twice. The even positive labels are
+$I(x,c)$ with $c>0$ or $I(c,0)$ with $c>0$. The odd ones are $E(0,0)$, $E(0,c)$,
+$E(c,0)$ and $E(a,c)$ with $a,c>0$. Each map refers only to maps and points
+with smaller names, apart from $w_c$. Since pairs are positive, the value
+$T_c(0)$ is not used by the iteration. So $w_c$ can be chosen after $L$ and
+before $T_c$. If $L$ is constant take $w_c=0$. Otherwise quantifier-free
+induction on $L(x)=L(0)$ gives $w_c$ with $L(w_c)=L(0)$ and
+$L(w_c+1)\ne L(0)$. In both cases
+\[
+ L(w_c)=D(L(0),L(Sw_c),L(v))\qquad\text{for all }v,
+\]
+which is row 1. In \cite{closure} this parameter was the value $J_c(0)$.
+Moving it to $T_c(0)$ changes no other defining clause, since the row
+for the table only applies $J_c$ to pairs. Later maps, including later
+tables, may depend on $w_c$. This is allowed, because \eqref{W} admits
+parameters.
+
+Since $g(0)=0$, reading $I(x,f)$ as application is also correct for the raw
+point $I(0,0)=0$, which occurs in rows 2 and 5 at $a=b=0$.
+Rows 2, 4 and 8 are laws of equality. In row 4 the premise replaces the
+point $c$ in $H_c$ by $a$. Row 3 is iteration zero times, and needs only the
+labels $T_c$ with $c>0$. Row 6 is one more iteration. Rows 5 and 10 are the
+definitions of $C$ and $Z$. Row 7 is the diagonal case of $D$. For row 9 put $i=a$,
+$j=b$ and $t=W_c(a+1,b)=B_c(Sa,b)$. Then \eqref{W} gives
+\[
+ B_c(Sa,Sb)=L(\pp(b,W_c(a,t)))=c[P(b,B_c(a,B_c(Sa,b)))].
+\]
+Detachment preserves truth of the readings and the alarm $I(0,1)$ reads
+$0=\pp(0,0)$, which is false. As in \cite[Lemma~2]{closure}, a derivation is
+therefore turned into a $V$-refutation by choosing the parameters $w_c$ in
+order of names and eliminating them in reverse order. The printed descriptions
+differ from those of \cite{closure} only in fixed templates, so the elementary
+bounds given there apply.
+\end{proof}
+
+\section{No alarm gives consistency}\label{sec:reverse}
+
+\begin{lemma}\label{reverse}
+$\EA\vdash\neg\Alarm\to\Con(\rr)$.
+\end{lemma}
+\begin{proof}
+We use the chain of theories of \cite{closure}. Only the passage from $\neg\Alarm$ to its first theory uses the rules. We go through
+the places where a rule is used.
+
+\emph{The base core.} In \cite[\S4]{pra} the nine base rules give, in
+$\EA+\neg\Alarm$, a satisfying assignment for every finite list of ground
+instances of a universal core. The core has points with an equivalence,
+positive labels without equality, pairing, application at a fixed
+label, identity, constants, composition, pointwise pairing, iteration on
+pairs, $0\ne S0$, the laws of $D$, and
+\[
+ f[h_f]=D(f[0],f[Sh_f],f[v]).
+\]
+Its rows 2--6, 1, 7, 8, 9 are our rows 1--8 and 10, with the same guards. So the
+certificates and reductions used there are available here. In
+particular that proof already works with the witness $T_c[0]$, with the
+reversed $D$, and with the base $T_c[P(b,0)]\doteq b$ for $c>0$ only.
+
+\emph{Adding the table rule.} Add to the core a label constructor $f\mapsto J_f$
+and all instances of
+\begin{equation}\label{table}
+ J_f[P(Sy,Sx)]=f[P(y,J_f[P(J_f[P(y,Sx)],x)])] .
+\end{equation}
+The label $J_f=E(f,0)$ is positive for $f>0$. Each instance of
+\eqref{table} is an instance of row 9 with $c=f$. Its left side has the form
+$I(x,J_f)$ and so is a positive name. The derivable edge from it to the right side
+is therefore a certificate of equivalence, by the reflexive edges and row 8, just as for
+rows 5 and 6. The variables $a$ and $b$ of row 9 may be zero, so
+no instance is lost. The proof in \cite[\S4]{pra} closes a branch under
+equivalence, compatibility and the requested unconditional equations,
+splits only on the clauses for $D$, and folds a
+failed branch into an alarm. Equation \eqref{table} adds one more
+unconditional equation and no split. It is only applied at a fixed label, and no congruence in label
+parameters is requested. The constructor $E(f,0)$ at most doubles bit
+length up to a constant. So every finite list of instances of the enlarged
+core has a satisfying assignment, with elementary bounds.
+
+\emph{Arithmetic in the enlarged core.} Induction for represented tests,
+projections, successor injectivity, primitive recursion and the last-witness
+law are derived in \cite[\S\S4--5]{pra} from the base core for arbitrary positive labels. They
+impose no condition on $J_f$, whose value at zero is now unspecified. They hold in every model of the
+enlarged core, and any label they construct may use labels $J_f$.
+
+\emph{The two axes.} Row 9 prescribes neither $J_c[P(j,0)]$ nor
+$J_c[P(0,i)]$. The lemma on free axes \cite[Lemma~3]{closure} constructs
+from a label for $h$ a label for the table \eqref{W} with zero axes. It uses
+only represented primitive recursion and the consequence
+\[
+ Q(i+1,j+1)=g(j,Q(i,Q(i+1,j))),\qquad Q(i,j)=J_c[P(j,i)],
+\]
+of \eqref{table}, for a label $c$ representing the majorant $g$ on pairs. This
+is the same equation as there. The proof does not use $h_c$, $D$ or the
+iteration base directly.
+
+\emph{The remaining links.} It follows as in \cite[Lemma~4]{closure} that
+$\neg\Alarm$ gives propositional satisfiability of each finite list of ground
+instances of the universal form of $V$. The templates for the base
+constructors are now those of \cite[\S5]{pra}, and the template for the
+table is the one just described. The further steps, from this satisfiability to
+$\Con(V^+)$, then to $\Con(T)$ and $\Con(\rr)$, are \cite[Lemmas~9 and~12,
+Theorem~17]{closure}. These implications are proved in $\EA$ and do not mention
+the rules.
+\end{proof}
+
+The paper \cite[after Lemma~3]{closure} remarks that replacing the witness
+by $T_c[0]$ is harmless. It does not discuss the other two changes.
+
+\begin{proof}[Proof of Theorem~\ref{main}]
+By \cite[Theorems~1 and~17]{closure}, $\EA$ proves
+$\Con(V)\leftrightarrow\Con(\rr)$. With Lemmas \ref{controller},
+\ref{printer} and \ref{reverse} this gives the first claim. For the second,
+work in $\EA+\Con(\rr)$ and suppose $\rr$ proves $\UB(\dot n,\dot b)$ with
+$n\ge157$. Pad $M$ with $n-157$ unused states. It does not halt within $b$
+moves, and $\rr$ proves this by a check on numerals. So $\rr$ proves
+$\Div(M)$, hence $\Con(\rr)$ by the first claim inside $\rr$. By the
+formalized second incompleteness theorem $\rr$ is then inconsistent. The
+operations on proofs are elementary in $n$, $b$ and the given proof, as in
+\cite[\S3]{jump}. This is a contradiction.
+\end{proof}
+
+\section*{Reproduction}
+Run \texttt{python -B -I -S verify.py} and
+\texttt{python -B -I -S test\_mutations.py} with Python 3.10 or later in
+the release directory. The SHA-256 digests with LF line endings are
+\begin{center}\footnotesize
+\begin{tabular}{ll}
+\texttt{R157.tm}&\texttt{a56d8010aea3e3f99c1c063bc6a0ac4c6c5905ff088a5dd15c02a78afc4aa58c}\\
+\texttt{R157.word}&\texttt{731287b71dde8e0b9bc2f9d07ffa1d4745319bde1497e5f12782c5572b2bfcec}
+\end{tabular}
+\end{center}
+The scripts check finite data. The simulation for unbounded registers, the
+two translations and the statements about provability are paper arguments.
+There is no proof-assistant proof and no claim that $157$ is minimal.
+
+\begin{thebibliography}{6}
+\raggedright
+\bibitem{fusion}
+R.~Gutin, \emph{Fusion}, \href{https://github.com/wlad-svennik/notes/tree/149f332fb84dfb1ba59ae2cac7aed308d2e6c690/fusion}{source, controllers and search programs}, revision \texttt{149f332f}.
+\bibitem{controller}
+\href{\gbase/fusion-audits-20261221/FusionController.pdf}{\emph{Elementary bounds for three Fusion proof searches}}, 21 December 2026.
+\bibitem{joint}
+\href{\gbase/joint-routing-20261221/JointRouting.pdf}{\emph{Sharing decoder states in proof searches for superexponential arithmetic and Zermelo set theory}}, 21 December 2026.
+\bibitem{jump}
+\href{\gbase/relative-recursion-20261220/Jump158/paper.tex}{\emph{Jump158}, 158-state machine for finite iterated reflection}, 20 December 2026.
+\bibitem{closure}
+\href{\gbase/relative-recursion-20261220/AckermannClosure.pdf}{\emph{A single additional row for successive relative Ackermann recursions}}, 20 December 2026.
+\bibitem{pra}
+\href{\gbase/pra145-20261221/PRA145.pdf}{\emph{Primitive recursive arithmetic in 145 states}}, 21 December 2026. The rules are those of the later \href{\gbase/pra144-20261221/PRA144.pdf}{PRA144}.
+\end{thebibliography}
+\end{document}

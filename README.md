@@ -2,8 +2,16 @@
 
 Glazer's published record (21 December 2026) is a 191-state machine, Z191, that searches for a contradiction in
 Zermelo set theory. This folder contains a 189-state machine that halts if and only if Z191 halts, and an earlier
-190-state one. It also has a 157-state machine for a theory of repeated reflection, one below the published 158:
-see [REFLECTION.md](REFLECTION.md).
+190-state one. It also has a 157-state machine for a theory of repeated reflection, one below the published 158.
+
+Each result has a full release, laid out like Glazer's: paper, table, program, layout, checker, negative controls, audit notes, checksums.
+
+| Release | Result |
+| --- | --- |
+| [Zermelo set theory in 189 states](research-notes/z189-20261221/README.md) | same rules as Z191, new decoder |
+| [Finitely iterated reflection in 157 states](research-notes/r157-20261221/README.md) | new combination of published rules |
+
+The rest of this page describes the search tools and the lockstep comparison for the 189.
 
 | File | What it is |
 | --- | --- |
@@ -11,7 +19,7 @@ see [REFLECTION.md](REFLECTION.md).
 | `result/Z189.layout` | the decoder tree and wiring it was built from |
 | `result/Z190.tm`, `result/Z190.layout` | the earlier 190-state machine and its layout |
 
-The 15 program rows are byte for byte those of Z191, so they are downloaded rather than repeated here.
+The 15 program rows are byte for byte those of Z191.
 
 ## What is shown
 
@@ -38,12 +46,8 @@ for Z. The point of a machine for Z itself is that it assumes only the consisten
 ## What is not shown
 
 - Glazer's argument that the rules capture Z is used, not rechecked.
-- The paper's explicit running-time estimates were not redone for the new table. They are needed to state the result
-  inside elementary arithmetic. The start-up time is the same and the longest phase is 171 steps against Z191's 167,
-  so they need small changes, not just copying.
-- The unbounded behaviour of the register operations is tested on finite samples here. The general statement is the file lemma in
-  Glazer's controller paper, about the same transitions, which are unchanged.
-- There is no proof-assistant proof, and nobody else has checked this.
+- The running-time estimate and the argument for unbounded registers are in the [paper](research-notes/z189-20261221/Z189.pdf), not in these scripts.
+- There is no proof-assistant proof, and no person other than the author has checked this.
 - 189 is not claimed to be minimal. A nine-minute search from it on 27 threads did not find 188.
 
 ## Reproduce
@@ -88,6 +92,7 @@ rediscovers Glazer's 145 to 144 step for PRA, and finds nothing for Z191 or the 
 ## Credits
 
 The controller is R. Gutin's Fusion design. The rules, Z191 and the bit-rereading decoder are Elliot Glazer's
-(https://github.com/elliotglazer/busy-beaver). Their tables are not redistributed here.
+(https://github.com/elliotglazer/busy-beaver). The 15 rows for the 189 are his, and the rows of the 157 are
+built from his. His tables are not redistributed here.
 The search and checking code was written by Claude (Anthropic's AI model), working with the owner of this repository,
 which also ran the checks.

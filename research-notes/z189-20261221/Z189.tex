@@ -1,0 +1,233 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage{amsmath,amssymb}
+\usepackage[a4paper,margin=28mm,headheight=14pt]{geometry}
+\usepackage[hidelinks,pdfdisplaydoctitle]{hyperref}
+\setlength\emergencystretch{1.7em}
+\raggedbottom
+\newcommand{\EA}{\mathsf{EFA}}
+\newcommand{\Con}{\operatorname{Con}}
+\newcommand{\Prv}{\operatorname{Pr}}
+\newcommand{\BB}{\operatorname{BB}}
+\newcommand{\Halt}{\operatorname{Halt}}
+\newcommand{\Alarm}{\operatorname{Alarm}}
+\newcommand{\Div}{\operatorname{Div}}
+\newcommand{\UB}{\operatorname{UB}}
+\newcommand{\gbase}{https://github.com/elliotglazer/busy-beaver/blob/9313cddcc1fdcfbd1b555affd08feba8db9b62e1/research-notes}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\ZZ}{\mathsf{Z}}
+\title[Zermelo set theory in 189 states]{A 189-state proof search for Zermelo set theory}
+\date{21 December 2026}
+\begin{document}
+\begin{abstract}
+We give a blank-tape binary machine with 189 working states whose
+divergence is equivalent, inside Zermelo set theory, to the consistency
+of that theory. It runs the same fifteen numerical rules, in the same
+order, as the published 191-state machine. Only the decoder is new. We
+show that the two machines make the same sequence of register requests,
+so the published argument for the rules and its time bound carry over.
+\end{abstract}
+\maketitle
+
+\section{Statement}
+
+Let $\EA=I\Delta_0+\exp$. Let $\ZZ$ have Extensionality, Empty Set,
+Pairing, Union, Power Set, Infinity in the inductive-set form, Foundation
+and full Separation with parameters, with ordinary first-order proofs and
+unrestricted cuts, as in \cite{joint,product}. Tables use two symbols and
+a two-way infinite blank tape. State $0$ starts, states $0,\dots,k-1$ work,
+$k$ halts, and the move into $k$ is counted. Write $\Halt(M)$ for the
+existence of a finite halting trace, $\Div(M)$ for its negation and
+$\UB(n,b)$ for the assertion that every halting $n$-state machine of this
+kind halts within $b$ moves.
+
+\begin{theorem}\label{thm}
+Let $M$ be the table \texttt{Z189.tm}, with $189$ working states. Then
+\begin{align}
+ \EA&\vdash\Halt(M)\longleftrightarrow\Halt(\text{\rm Z191}),\label{same}\\
+ \EA&\vdash\Con(\ZZ)\longrightarrow\Div(M),\label{forward}\\
+ \ZZ&\vdash\Div(M)\longleftrightarrow\Con(\ZZ),\label{inside}\\
+ \EA+\Con(\ZZ)&\vdash
+ \forall n\ge 189\ \forall b\
+ \neg\Prv_{\ZZ}(\ulcorner\UB(\dot n,\dot b)\urcorner).\label{num}
+\end{align}
+\end{theorem}
+In particular $\ZZ$, if consistent, proves no equation
+$\BB(\dot n)=\dot b$ with $n\ge189$. Excluding a $\ZZ$-proof that $M$ halts
+would need more than consistency, for instance arithmetic $1$-consistency.
+
+\section{What is inherited}
+
+The file \texttt{Z189.word} is byte for byte the file \texttt{Z191.word}
+of \cite{joint}, so the fifteen rows, their order, the guards
+($c>0$ always, $a>0$ in the last row) and the alarm $2$ are unchanged.
+We use the following from \cite{joint}, whose logical content comes
+from \cite{product}.
+\begin{equation}\label{logical}
+ \EA\vdash\Halt(\text{Z191})\leftrightarrow\Alarm,\qquad
+ \EA\vdash\Alarm\to\neg\Con(\ZZ),\qquad
+ \ZZ\vdash\neg\Alarm\to\Con(\ZZ).
+\end{equation}
+Both machines use R.~Gutin's Fusion controller \cite{fusion}. It keeps
+eight registers $O,T,R,B,C,L,S,W$ in unary to the left of a fifty-cell
+window that holds the program address. A phase starts when a register
+operation returns to the window and ends when the head next leaves it on
+the left, in a state that names the next operation. The table splits
+into $93$ retained states, which carry out the operations and move the
+address, and a decoder, which reads the address and selects a letter of
+the program.
+
+\section{The new decoder}
+
+The decoder is a binary tree whose leaves spell the $326$ letters of the
+program in order. A branch on $1$ selects the left child. A state may
+serve one subtree when it is entered after a $0$ and another when it is
+entered after a $1$. If the two uses disagree on the bit $b$ being read,
+the state can move right instead of left, reread the previous bit, and
+return along a route on which $b$ is read again with the intended
+continuation. No mark is left on the tape. In \texttt{Z189.layout} such
+wires carry a negative sign. For example, on $0$ state $98$ moves right to
+$162$. If the previous bit is $1$ the route is $98,162,175$ and the
+exit is $95$. If it is $0$ the route is $98,162,147$ and the exit is
+$97$. Longer detours reread more bits. The longest in use have seven
+moves, as in
+\[
+ 90,180,131,102,79,168,140\longrightarrow70 .
+\]
+The layout has $31$ reversed wires and all are used.
+
+\[
+\begin{array}{c|r|r|r|r|r}
+ &\text{letters}&\text{retained}&\text{decoder}&
+ \text{comparator}&\text{total}\\\hline
+ \text{Z191}&326&93&97&1&191\\
+ \text{Z189}&326&93&95&1&189
+\end{array}
+\]
+
+The tree and the wiring were found together by a randomized search
+that changes the tree by rotations and rebuilds the sharing of
+states each time. A score in the search is no evidence about the machine.
+Everything below refers to the literal table.
+
+\section{Finite checks and the simulation}
+
+The format of the table and of the signed layout is that of \cite{joint}.
+The only edge to halt is $(44,0)\mapsto(0,L,189)$. The script
+\texttt{verify.py} checks the following.
+\begin{enumerate}
+\item The layout gives the table, line for line.
+\item The scans and the thirteen local rewrites in the proof of the file
+lemma \cite[\S2]{controller} hold for the table. That lemma then gives, for
+all register contents and padding, each operation's effect, its return
+state ($25$ on success, $26$ on a failed test) and its bound of
+$32F$ moves, where $F$ is the file parameter there.
+\item After $432506$ moves from blank tape the machine is in state $127$
+with its head at $-10$ relative to the start. The entire tape is the one described in
+\cite[\S3]{joint}: address $342$, padding $444$,
+$(O,T,R,B,C,L,S)=(0,0,9,0,31,0,49)$, no $W$, and $581$ ones.
+\item From this cut the table was followed through the register program of
+\cite[\S3]{controller} with the fifteen words inserted. It has $3984$
+sites. At each site both possible outcomes are followed, starting
+from the window left by the previous phase, and every arrival at a
+site issues the same window. The machine makes the prescribed request,
+after at most two extra tests of registers that are zero on that edge. It halts
+at the stop site and nowhere else.
+\end{enumerate}
+The counts are
+\[
+\begin{array}{r|r|r|r|r}
+\text{sites}&\text{issued windows}&\text{phases}&
+ \text{extra }L,C,O&\text{longest phase}\\\hline
+3984&3592&5845&78,2,3&351
+\end{array}
+\]
+and agree with those of Z191 in \cite{joint}, as does the cut.
+
+\begin{lemma}\label{sim}
+$\EA$ proves that $M$ and Z191 carry out the same sequence of
+successful register operations, and matching requests with the same outcomes, from
+their common cut on. One halts if and only if the other does.
+\end{lemma}
+\begin{proof}
+Argue by induction on the number of requests matched to a site of the
+register program. At the cut the tapes, head positions and states agree.
+Suppose both machines have just been returned to the window from the
+same site with the same outcome and the same file, including padding, and that
+every positive register lies in the set propagated to that edge in
+\cite[Lemma~2]{controller}. By item (4) each machine then
+reaches the next site's request, or halts exactly if
+that site is the stop site. Its extra tests concern registers
+that are zero. By the file lemma these change neither file nor
+padding. The matched requests are the same operation on the same
+register contents, so they have the same outcome. A
+success adds one cell of padding on both sides, and the propagated set again
+contains the positive registers. The first
+access to $W$ is a test made when $W$ is absent and $S>0$. The
+installation clause of the file lemma applies to both and gives the
+success return.
+Now let a halting trace of one machine have $t$ moves after the cut.
+It has at most $t+1$ phases, and the file parameter stays below $620+2t$.
+By the file lemma and the phase bound, the matching part of the other run has at most
+\[
+ (t+1)\big(351+96(620+2t)\big)
+\]
+moves after the cut. The induction is on the existence of a matching prefix
+below this bound, so its formula is bounded and $\EA$ proves that the other
+machine halts.
+\end{proof}
+
+\section{Time bound and conclusion}
+
+The launch values depend only on the words and the cut. The first $148$
+of the $150$ launch outputs are at least $238$, the next is
+$10709711128536$ and the discarded last one is $35253431255044$, as
+in \cite{joint}. With the notation $Z_*,\tau$ of
+\cite[\S5]{joint} for the horizon $N$, the instruction count, the padding and the file bound there
+do not mention the decoder. Its estimate uses only the cut and the
+longest phase, which are the same here. Hence
+\[
+ 432506+(Z_*^2+1)(351+192Z_*^2)\le Z_*^6\le\tau(N)
+\]
+bounds the moves of $M$ through the first alarm, or through epoch $N$ if
+there is none.
+
+\begin{proof}[Proof of Theorem~\ref{thm}]
+Lemma~\ref{sim} is \eqref{same}. With \eqref{logical} it gives
+$\EA\vdash\Halt(M)\leftrightarrow\Alarm$, then \eqref{forward}, and
+\eqref{inside} since $\ZZ$ proves the axioms of $\EA$ for its finite
+ordinals. For \eqref{num} work in $\EA+\Con(\ZZ)$, fix
+$n\ge189$ and $b$, and suppose $\ZZ$ proves $\UB(\dot n,\dot b)$.
+Pad $M$ with $n-189$ unused states. By \eqref{forward} the padded machine
+does not halt within $b$ moves, and $\ZZ$ proves this by a check on
+numerals. So $\ZZ$ proves $\Div(M)$, and by \eqref{inside} it proves
+$\Con(\ZZ)$. The formalized second incompleteness theorem turns this proof
+into a refutation of $\ZZ$. All these operations on proofs are elementary
+in $n$, $b$ and the given proof, exactly as in \cite[\S6]{joint}.
+This contradicts $\Con(\ZZ)$.
+\end{proof}
+
+\section*{Reproduction}
+Run \texttt{python -B -I -S verify.py} and
+\texttt{python -B -I -S test\_mutations.py} with Python 3.10 or later in
+the release directory. The SHA-256 digest of \texttt{Z189.tm} with LF
+line endings is
+\begin{center}\small
+\texttt{069b2c76ef616c5d7a35c978bf64a97d0e20bd8583257da9380c9a1bac974626}.
+\end{center}
+The scripts check finite data. The simulation for unbounded registers and
+the statements about provability are paper arguments. There is no
+proof-assistant proof and no claim that $189$ is minimal.
+
+\begin{thebibliography}{4}
+\raggedright
+\bibitem{fusion}
+R.~Gutin, \emph{Fusion}, \href{https://github.com/wlad-svennik/notes/tree/149f332fb84dfb1ba59ae2cac7aed308d2e6c690/fusion}{source, controllers and search programs}, revision \texttt{149f332f}.
+\bibitem{controller}
+\href{\gbase/fusion-audits-20261221/FusionController.pdf}{\emph{Elementary bounds for three Fusion proof searches}}, 21 December 2026.
+\bibitem{joint}
+\href{\gbase/joint-routing-20261221/JointRouting.pdf}{\emph{Sharing decoder states in proof searches for superexponential arithmetic and Zermelo set theory}}, 21 December 2026.
+\bibitem{product}
+\href{\gbase/records-20261220/Z194/Z194.pdf}{\emph{A product construction for Zermelo set theory in 194 states}}, 20 December 2026.
+\end{thebibliography}
+\end{document}
