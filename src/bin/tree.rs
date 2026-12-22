@@ -345,12 +345,13 @@ fn main() {
         { let mut f = fast::Fx::new(); let t1 = Instant::now(); let v: Vec<i32> = (0..200).map(|_| f.energy(&e, &[], &mut r)).collect(); println!("fast: best {} worst {}, {:.2} ms each", v.iter().min().unwrap(), v.iter().max().unwrap(), t1.elapsed().as_secs_f32() * 5.0); }
         println!("layout: false markers {}, distinct nodes {}, quick energy {q}, polished {q2} -> {} states", e.wrong, e.ids.len() - 6, q2 + 93); }
     if mode >= 2 { return wired(&a[6], &rows, &start, secs, thr, seed, mode); }
-    let fresh = layout.is_none(); let glob = Mutex::new((900i32, 0usize)); let pool: Mutex<Vec<T>> = Mutex::new(vec![]); let t0 = Instant::now(); let end = t0 + Duration::from_secs(secs);
+    let fresh = layout.is_none(); let soft = std::env::var("SOFT").is_ok(); // SOFT: the starting tree may contain false markers
+    let glob = Mutex::new((900i32, 0usize)); let pool: Mutex<Vec<T>> = Mutex::new(vec![]); let t0 = Instant::now(); let end = t0 + Duration::from_secs(secs);
     std::thread::scope(|sc| for th in 0..thr { let (rows, glob, start, pool) = (&rows, &glob, &start, &pool); sc.spawn(move || {
         let mut r = Rng((seed * 1000 + th as u64 + 1).wrapping_mul(0x9E3779B97F4A7C15)); for _ in 0..20 { r.n(2); }
         let (mut ev, mut fx) = (Ev::new(), fast::Fx::new()); let mut t = start(&mut r); let mut hp: Vec<(u64, u64)> = vec![];
         let mut score = |t: &T, ev: &mut Ev, hp: &[(u64, u64)], r: &mut Rng, cap: usize| -> Option<(i32, Vec<(u64, u64)>)> {
-            ev.build(t); if ev.ids.len() > cap || !fresh && ev.wrong > 0 { return None; } ev.hashes();
+            ev.build(t); if ev.ids.len() > cap || !fresh && !soft && ev.wrong > 0 { return None; } ev.hashes();
             let pos: std::collections::HashMap<u64, u16> = ev.hs.iter().enumerate().map(|(i, &h)| (h, i as u16)).collect();
             let seeds: Vec<(u16, u16)> = hp.iter().filter_map(|p| Some((*pos.get(&p.0)?, *pos.get(&p.1)?))).collect();
             let q = fx.energy(ev, &seeds, r) + 2 * ev.wrong as i32; Some((q, fx.pairs.iter().map(|&(x, y)| (ev.hs[x as usize], ev.hs[y as usize])).collect())) };

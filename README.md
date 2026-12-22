@@ -2,7 +2,8 @@
 
 Glazer's published record (21 December 2026) is a 191-state machine, Z191, that searches for a contradiction in
 Zermelo set theory. This folder contains a 189-state machine that halts if and only if Z191 halts, and an earlier
-190-state one.
+190-state one. It also has a 157-state machine for a theory of repeated reflection, one below the published 158:
+see [REFLECTION.md](REFLECTION.md).
 
 | File | What it is |
 | --- | --- |
