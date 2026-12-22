@@ -10,7 +10,8 @@ def build(words, layout, base):
         out.append((i, v, w))
     assert sorted(i for i, _, _ in out) == list(range(n0)) and out[-1][0] == n0 - 1
     assert f[1].replace('(', '').replace(')', '') == ''.join(w for _, _, w in out)
-    cost, entry, head, reset, cmp_, *w = map(int, f[2:]); assert cmp_ == -1 and cost == len(w) // 2 + 1
+    shared = int(f[6][7:]) if f[6].startswith('shared:') else None   # decoder state shared with the comparator
+    cost, entry, head, reset, _, *w = map(int, f[2:6] + ['-1'] + f[7:]); assert (f[6] == '-1' or shared is not None) and cost == len(w) // 2 + (shared is None)
     n = 93 + cost
     reuse = sorted(set(range(70, 111)) - {75, 76, 92, 93}); lab = [69, 69, 61, 60, 62, 52] + reuse + list(range(130, n))
     b = [l.split() for l in open(base)]; nb = len(b) // 2; t = {}
@@ -23,7 +24,8 @@ def build(words, layout, base):
         t[q, s] = [s, 'R' if x < 0 else 'L', lab[abs(x)]]
     last = lab[-1]
     t[117, 0] = [0, 'L', lab[entry]]; t[63, 1] = [1, 'L', lab[head]]; t[61, 1] = [1, 'R', lab[reset]]
-    t[40, 0] = [0, 'L', last]; t[last, 0] = [0, 'L', 120]; t[last, 1] = [1, 'L', 69]; t[120, 1] = [1, 'L', 62]
+    if shared is None: t[40, 0] = [0, 'L', last]; t[last, 0] = [0, 'L', 120]; t[last, 1] = [1, 'L', 69]; t[120, 1] = [1, 'L', 62]
+    else: t[40, 0] = [0, 'L', 120]; t[120, 1] = [1, 'R', lab[shared]]
     assert set(t) == {(q, s) for q in range(n) for s in (0, 1)}
     return out, ''.join(f'{q} {s} {t[q, s][0]} {t[q, s][1]} {t[q, s][2]}\n' for q in range(n) for s in (0, 1)), n
 if __name__ == '__main__':

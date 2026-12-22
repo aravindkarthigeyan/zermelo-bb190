@@ -1,7 +1,7 @@
 //! Joint search over row order, a/b swaps, tree shape and state sharing.
 //! usage: tree WORDFILE SECONDS THREADS SEED MODE [LAYOUT]
 //! MODE 0: fixed words; 1: row order and a<->b swaps (last row stays last; its a and c may swap).
-//! Energy = decoder labels (distinct nodes - compatible pairs + missing reset). Total states = 94 + energy.
+//! Energy = decoder labels (distinct nodes - compatible pairs + missing reset). Total states = 93 + energy; the comparator is the node (B*), entered after a 1.
 #[path = "../exact.rs"]
 mod exact;
 #[path = "../fast.rs"]
@@ -44,6 +44,8 @@ impl Scan {
         m.store(if ok { 1 } else { 2 }, Relaxed); ok
     }
 }
+/// Launch headers spelling ZC*+: 0 = (Z(C(*+))) and 1 = (Z((C*)+)) for address 342, 2 = ((Z(C*))+) for address 598.
+fn hdr0() -> u8 { static H: std::sync::OnceLock<u8> = std::sync::OnceLock::new(); *H.get_or_init(|| std::env::var("HDR").map_or(0, |x| match x.as_str() { "598" => 2, "342b" => 1, _ => 0 })) }
 struct Rng(u64);
 impl Rng {
     fn n(&mut self, m: usize) -> usize { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; ((self.0 >> 11) % m as u64) as usize }
@@ -54,9 +56,9 @@ impl Rng {
 struct T { n: usize, val: Vec<u16>, ch: Vec<[u16; 2]>, par: Vec<u16>, lo: Vec<u16>, hi: Vec<u16>, root: u16, ord: Vec<(u8, u8)> }
 
 struct Ev { ids: Vec<[u16; 2]>, inc: Vec<u8>, of: Vec<u16>, tab: Vec<(u32, u16)>, partner: Vec<u16>, rel: Vec<Vec<u16>>, touched: Vec<usize>,
-    conf: Vec<(u16, u16, u8)>, pairs: Vec<(u16, u16)>, root: u16, head: u16, rsn: Vec<(u16, u16)>, hs: Vec<u64>, wrong: usize }
+    conf: Vec<(u16, u16, u8)>, pairs: Vec<(u16, u16)>, hdr: u8, root: u16, head: u16, cmp: u16, rsn: Vec<(u16, u16)>, hs: Vec<u64>, wrong: usize }
 impl Ev {
-    fn new() -> Ev { Ev { ids: vec![], inc: vec![], of: vec![0; NN], tab: vec![(u32::MAX, 0); 4096], partner: vec![], rel: vec![vec![]; 2 * K * K], touched: vec![], conf: vec![], pairs: vec![], root: 0, head: 0, rsn: vec![], hs: vec![], wrong: 0 } }
+    fn new() -> Ev { Ev { ids: vec![], inc: vec![], of: vec![0; NN], tab: vec![(u32::MAX, 0); 4096], partner: vec![], rel: vec![vec![]; 2 * K * K], touched: vec![], conf: vec![], pairs: vec![], hdr: hdr0(), root: 0, head: 0, cmp: 0, rsn: vec![], hs: vec![], wrong: 0 } }
     fn cons(&mut self, a: u16, b: u16) -> u16 {
         let key = (a as u32) << 16 | b as u32;
         let mut h = (key.wrapping_mul(2654435761) >> 20) as usize;
@@ -105,8 +107,9 @@ impl Ev {
             e.of[i as usize] = r; r
         }
         self.wrong = 0; let r = go(self, t, t.root, 0, 0); self.inc[r as usize] |= 1; self.root = r;
-        let sp = self.cons(5, 4); let c = self.cons(sp, 2); let h = self.cons(c, 3); self.head = h;
-        for (p, q) in [(5u16, 1u8), (4, 2), (sp, 1), (2, 2), (c, 1), (3, 2), (h, 2)] { self.inc[p as usize] |= q; }
+        let (sp, c, h) = match self.hdr { 0 => { let sp = self.cons(5, 4); let c = self.cons(sp, 2); (sp, c, self.cons(c, 3)) } 1 => { let sp = self.cons(4, 2); let c = self.cons(5, sp); (sp, c, self.cons(c, 3)) } _ => { let sp = self.cons(4, 2); let c = self.cons(sp, 3); (sp, c, self.cons(5, c)) } }; self.head = h;
+        let k = self.cons(4, 1); self.cmp = k; self.inc[k as usize] |= 2;
+        for (p, q) in match self.hdr { 0 => [(5u16, 1u8), (4, 2), (sp, 1), (2, 2), (c, 1), (3, 2), (h, 2)], 1 => [(5u16, 1u8), (4, 1), (sp, 2), (2, 2), (c, 1), (3, 2), (h, 2)], _ => [(5u16, 1u8), (4, 1), (sp, 1), (2, 2), (c, 2), (3, 2), (h, 2)] } { self.inc[p as usize] |= q; }
         for &i in &self.touched { self.rel[i].clear(); } self.touched.clear();
         for w in 6..self.ids.len() { let [a, b] = self.ids[w];
             if a >= 6 && b >= 6 { for s in 0..2 {
@@ -268,6 +271,52 @@ fn parse(t: &mut T, s: &[u8]) { // fixed words, layout tree
     }
     let (mut p, mut l, mut n) = (0, 0, t.n); let r = go(t, s, &mut p, &mut l, &mut n); t.root = r; t.par[r as usize] = NONE;
 }
+/// Modes 2 and 3: start from the wiring stored in the layout file. Mode 2 keeps the tree, mode 3 also changes it
+/// and adapts the current wiring to the new tree instead of building one from nothing.
+fn wired(path: &str, rows: &Rows, start: &(dyn Fn(&mut Rng) -> T + Sync), secs: u64, thr: usize, seed: u64, mode: usize) {
+    let f: Vec<String> = std::fs::read_to_string(path).unwrap().split_whitespace().map(|x| x.to_string()).collect();
+    let num = |i: usize| f[i].parse::<i32>().unwrap(); let w: Vec<i32> = (7..f.len()).map(num).collect();
+    let t0 = Instant::now(); let end = t0 + Duration::from_secs(secs); let glob = Mutex::new((900i32, 0usize));
+    let pool: Mutex<Vec<(T, exact::Wiring, bool, u8)>> = Mutex::new(vec![]);
+    std::thread::scope(|sc| for th in 0..thr { let (w, glob, pool) = (&w, &glob, &pool); let (en, hd, rs0, sh) = (num(3) as u16, num(4) as u16, num(5) as u16, f[6].trim_start_matches("shared:").parse::<u16>().ok()); sc.spawn(move || {
+        let mut r = Rng((seed * 1000 + th as u64 + 1).wrapping_mul(0x9E3779B97F4A7C15)); for _ in 0..20 { r.n(2); }
+        let mut t = start(&mut r); let mut ev = Ev::new(); ev.build(&t); ev.hashes();
+        let mut px = exact::Px::new(&ev, ev.root, ev.head, if sh.is_some() { ev.cmp } else { NONE });
+        assert!(px.import(en, hd, rs0, sh, w), "cannot read the wiring"); let ok = px.valid(); if th == 0 { println!("wiring read, {} states used, valid {ok}, false markers {}", px.wiring().0.len(), ev.wrong); } assert!(ok);
+        let wr0 = ev.wrong; let mut cm = th % 2 == 1; let id: Vec<u16> = (0..ev.ids.len() as u16).collect(); let mut wi = px.wiring();
+        if cm != sh.is_some() { px = exact::Px::new(&ev, ev.root, ev.head, if cm { ev.cmp } else { NONE }); wi = px.adapt(&wi, &id, &mut r).unwrap(); }
+        let rounds = if mode == 2 { 400 } else { 6 }; let mut e = px.solve_from(&mut r, rounds, &[], Some(&wi)).0; wi = px.wiring(); let e0 = e; let wt = [0.0, 0.05, 0.1, 0.15][th % 4]; let mut ro = px.roles() as f64;
+        let mut tmp = Ev::new(); let (mut it, mut acc, mut low) = (0u64, 0u64, e); let temp = [0.2, 0.3, 0.25, 0.35, 0.15, 0.28][th % 6];
+        while Instant::now() < end {
+            it += 1;
+            if it % 3000 == 0 && r.n(2) == 0 { let g = pool.lock().unwrap(); if !g.is_empty() { let x = g[r.n(g.len())].clone(); drop(g); t = x.0; wi = x.1; cm = x.2; ev.hdr = x.3; ev.build(&t); ev.hashes(); e = glob.lock().unwrap().0; ro = exact::Px::new(&ev, ev.root, ev.head, if cm { ev.cmp } else { NONE }).roles() as f64; } }
+            let mut t2 = t.clone();
+            if mode == 4 && r.n(100) < 5 { let nr = rows.len(); let mut o = t.ord.clone(); let k = nr - 1;
+                match r.n(4) { 0 | 1 => { let i = r.n(nr); o[i].1 ^= 1; } 2 => { let (i, j) = (r.n(k), r.n(k)); o.swap(i, j); } _ => { let x = o.remove(r.n(k)); o.insert(r.n(k), x); } }
+                match make(rows, o, &mut r, Some((&t, &ev))) { Some(x) => t2 = x, None => continue } }
+            else if mode >= 3 { if r.n(100) < 45 { if !t2.copy(&ev, &mut r) { continue; } } else { if !t2.rotate(&mut r) { continue; } if r.n(3) == 0 { t2.rotate(&mut r); } } }
+            tmp.hdr = if ev.hdr < 2 && r.n(200) == 0 { 1 - ev.hdr } else { ev.hdr };
+            tmp.build(&t2); if tmp.wrong > wr0 || tmp.ids.len() > ev.ids.len() + 4 { continue; } tmp.hashes();
+            let pos: std::collections::HashMap<u64, u16> = tmp.hs.iter().enumerate().map(|(i, &h)| (h, i as u16)).collect();
+            let map: Vec<u16> = ev.hs.iter().enumerate().map(|(i, h)| if i < 6 { i as u16 } else { pos.get(h).copied().unwrap_or(NONE) }).collect();
+            let cm2 = if r.n(300) == 0 { !cm } else { cm }; let mut px = exact::Px::new(&tmp, tmp.root, tmp.head, if cm2 { tmp.cmp } else { NONE });
+            let Some(w2) = px.adapt(&wi, &map, &mut r) else { continue };
+            let mut e2 = px.solve_from(&mut r, if mode == 2 { 400 } else { 3 }, &[], Some(&w2)).0;
+            if mode >= 3 && e2 <= e + 1 { let w3 = px.wiring(); e2 = px.solve_from(&mut r, 12, &[], Some(&w3)).0; }
+            let ro2 = px.roles() as f64; let de = (e - e2) as f64 + wt * (ro - ro2);
+            if de >= 0.0 || r.f() < (de / temp).exp() { acc += 1; ro = ro2; t = t2; e = e2; cm = cm2; wi = px.wiring(); std::mem::swap(&mut ev, &mut tmp); if e < low { low = e; }
+                let mut g = glob.lock().unwrap(); if e > g.0 { continue; }
+                assert!(px.valid());
+                if e < g.0 { *g = (e, 0); pool.lock().unwrap().clear(); println!("{:6.1}s thread {th}: labels {e} -> {} states, distinct nodes {}, header {}, comparator role {cm}", t0.elapsed().as_secs_f32(), e + 93, ev.ids.len() - 6, ev.hdr); }
+                { let mut p = pool.lock().unwrap(); let x = (t.clone(), wi.clone(), cm, ev.hdr); if p.len() < 300 { p.push(x); } else { let i = r.n(300); p[i] = x; } }
+                if g.1 < 40 { g.1 += 1; let o: String = t.ord.iter().map(|x| format!("{}.{},", x.0, x.1)).collect(); let (en, hd, rs, w, c) = px.wires();
+                    std::fs::write(format!("out/W{}_m{mode}_s{seed}_{}.layout", e + 93, g.1), format!("{o} {} {} {en} {hd} {rs} {} {}\n", show(&t, t.root), e, if c < 0 { "-1".to_string() } else { format!("shared:{c}") }, w.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "))).unwrap(); }
+            }
+        }
+        if th < 2 { println!("thread {th}: start {e0}, tries {it}, accepted {acc}, best {low}"); }
+    }); });
+    let g = glob.lock().unwrap().0; println!("best labels {g} -> {} states", g + 93);
+}
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let _ = SCAN.set(Scan::load("input/Z191.tm"));
@@ -278,23 +327,24 @@ fn main() {
         let v: Vec<u16> = w.bytes().map(code).collect();
         let (p, q) = if i + 1 == nr { (0u16, 2u16) } else { (0, 1) };
         let sw: Vec<u16> = v.iter().map(|&x| if x == p { q } else if x == q { p } else { x }).collect();
-        if mode == 1 { vec![v, sw] } else { vec![v] }
+        if mode == 1 || mode == 4 { vec![v, sw] } else { vec![v] }
     }).collect();
     let id: Vec<(u8, u8)> = (0..nr as u8).map(|i| (i, 0)).collect();
     let id: Vec<(u8, u8)> = a.get(6).map_or(id, |p| std::fs::read_to_string(p).unwrap().split_whitespace().next().unwrap().split(',').filter(|x| !x.is_empty()).map(|x| { let (i, v) = x.split_once('.').unwrap(); (i.parse().unwrap(), v.parse().unwrap()) }).collect());
     let layout = a.get(6).map(|p| std::fs::read_to_string(p).unwrap().split_whitespace().nth(1).unwrap().to_string());
     let start = |r: &mut Rng| -> T { loop { if let Some(mut t) = make(&rows, id.clone(), r, None) { if let Some(l) = &layout { parse(&mut t, l.as_bytes()); } return t; } } };
-    if layout.is_some() { let mut r = Rng(99); let t = start(&mut r); let mut e = Ev::new();
+    if layout.is_some() && mode < 2 { let mut r = Rng(99); let t = start(&mut r); let mut e = Ev::new();
         let q = e.energy(&t, &mut r, 0); let q2 = e.energy(&t, &mut r, 20000);
-        let mut px = exact::Px::new(&e, e.root, e.head); let t1 = Instant::now();
+        let mut px = exact::Px::new(&e, e.root, e.head, e.cmp); let t1 = Instant::now();
         if let Ok(f) = std::fs::read_to_string(std::env::var("PAIRS").unwrap_or_default()) {
             let find = |e: &Ev, s: &str| -> u16 { fn g(e: &Ev, s: &[u8], p: &mut usize) -> u16 { if s[*p] == b'(' { *p += 1; let a = g(e, s, p); let b = g(e, s, p); *p += 1; (6..e.ids.len()).find(|&i| e.ids[i] == [b, a]).unwrap() as u16 } else { *p += 1; code(s[*p - 1]) } } g(e, s.as_bytes(), &mut 0) };
             let ps: Vec<(u16, u16)> = f.lines().map(|l| { let (a, b) = l.split_once(' ').unwrap(); (find(&e, a), find(&e, b)) }).collect();
             for _ in 0..3 { let (q, sol) = px.solve(&mut r, 1, &ps); let miss: Vec<_> = f.lines().zip(&ps).filter(|(_, p)| !sol.st.contains(&[p.0, p.1])).map(|x| x.0).collect(); println!("seeded: {q}, missing {miss:?}"); }
         }
-        for k in [1, 50] { let (q, _) = px.solve(&mut r, k, &e.pairs.clone()); println!("exact sharing, {k} rounds: {q} labels, {:.2}s", t1.elapsed().as_secs_f32()); }
+        for k in [1, 50, 3000, 20000] { let (q, _) = px.solve(&mut r, k, &e.pairs.clone()); println!("exact sharing, {k} rounds: {q} labels, {:.2}s", t1.elapsed().as_secs_f32()); }
         { let mut f = fast::Fx::new(); let t1 = Instant::now(); let v: Vec<i32> = (0..200).map(|_| f.energy(&e, &[], &mut r)).collect(); println!("fast: best {} worst {}, {:.2} ms each", v.iter().min().unwrap(), v.iter().max().unwrap(), t1.elapsed().as_secs_f32() * 5.0); }
-        println!("layout: false markers {}, distinct nodes {}, quick energy {q}, polished {q2} -> {} states", e.wrong, e.ids.len() - 6, q2 + 94); }
+        println!("layout: false markers {}, distinct nodes {}, quick energy {q}, polished {q2} -> {} states", e.wrong, e.ids.len() - 6, q2 + 93); }
+    if mode >= 2 { return wired(&a[6], &rows, &start, secs, thr, seed, mode); }
     let fresh = layout.is_none(); let glob = Mutex::new((900i32, 0usize)); let pool: Mutex<Vec<T>> = Mutex::new(vec![]); let t0 = Instant::now(); let end = t0 + Duration::from_secs(secs);
     std::thread::scope(|sc| for th in 0..thr { let (rows, glob, start, pool) = (&rows, &glob, &start, &pool); sc.spawn(move || {
         let mut r = Rng((seed * 1000 + th as u64 + 1).wrapping_mul(0x9E3779B97F4A7C15)); for _ in 0..20 { r.n(2); }
@@ -323,21 +373,21 @@ fn main() {
                 if ev.wrong > 0 { continue; } if e < low { low = e; }
                 let b = glob.lock().unwrap().0;
                 if e <= b + 1 && e <= low + 1 && (e <= b || r.n(4) == 0) { let s = show(&t, t.root); if seen.insert(s.clone()) {
-                    let mut px = exact::Px::new(&ev, ev.root, ev.head); exacts += 1;
+                    let mut px = exact::Px::new(&ev, ev.root, ev.head, ev.cmp); exacts += 1;
                     let pos: std::collections::HashMap<u64, u16> = ev.hs.iter().enumerate().map(|(i, &h)| (h, i as u16)).collect();
                     let ps: Vec<(u16, u16)> = hp.iter().map(|p| (pos[&p.0], pos[&p.1])).collect();
                     let (q, _) = px.solve(&mut r, if e <= b { 40 } else { 15 }, &ps);
                     if q <= b { let mut g = glob.lock().unwrap();
-                        if q < g.0 { g.0 = q; g.1 = 0; pool.lock().unwrap().clear(); println!("{:6.1}s thread {th}: exact labels {q} -> {} states, distinct nodes {}, fast {e}", t0.elapsed().as_secs_f32(), q + 94, ev.ids.len() - 6); }
+                        if q < g.0 { g.0 = q; g.1 = 0; pool.lock().unwrap().clear(); println!("{:6.1}s thread {th}: exact labels {q} -> {} states, distinct nodes {}, fast {e}", t0.elapsed().as_secs_f32(), q + 93, ev.ids.len() - 6); }
                         if q <= g.0 { let mut p = pool.lock().unwrap(); if p.len() < 400 { p.push(t.clone()); } else { let i = r.n(400); p[i] = t.clone(); } }
                         if q <= g.0 && g.1 < 200 { g.1 += 1; let o: String = t.ord.iter().map(|x| format!("{}.{},", x.0, x.1)).collect();
-                            let (en, hd, rs, w) = px.wires();
-                            std::fs::write(format!("out/L{}_m{mode}_s{seed}_{}.layout", q + 94, g.1), format!("{o} {s} {} {en} {hd} {rs} -1 {}\n", q + 1, w.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "))).unwrap(); }
+                            let (en, hd, rs, w, cm) = px.wires();
+                            std::fs::write(format!("out/L{}_m{mode}_s{seed}_{}.layout", q + 93, g.1), format!("{o} {s} {} {en} {hd} {rs} {} {}\n", q, if cm < 0 { "-1".to_string() } else { format!("shared:{cm}") }, w.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" "))).unwrap(); }
                     }
                 } }
             }
         }
         if th == 0 { println!("thread 0 steps {it}, exact runs {exacts}, best fast {low}"); }
     }); });
-    let g = glob.lock().unwrap().0; println!("best labels {g} -> {} states", g + 94);
+    let g = glob.lock().unwrap().0; println!("best labels {g} -> {} states", g + 93);
 }
